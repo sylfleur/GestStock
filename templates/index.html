@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>POC Gestion de Stock FIFO</title>
+    <link
+        href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+        rel="stylesheet"
+    />
+</head>
+<body class="bg-light">
+    <div class="container py-4">
+        <div class="mb-4">
+            <h1 class="mb-1">POC Gestion de Stock FIFO</h1>
+            <p class="text-muted mb-0">
+                Gestion simple du stock par lots avec calcul rapide de marge en FIFO.
+            </p>
+        </div>
+
+        <div id="alert-container"></div>
+
+        <div class="row g-4">
+            <div class="col-lg-6">
+                <div class="card shadow-sm h-100">
+                    <div class="card-body">
+                        <h2 class="h5 mb-3">Ajouter un lot</h2>
+                        <form id="add-lot-form">
+                            <div class="mb-3">
+                                <label for="lot-product" class="form-label">Produit</label>
+                                <input type="text" class="form-control" id="lot-product" required />
+                            </div>
+                            <div class="mb-3">
+                                <label for="lot-price" class="form-label">Prix d'achat unitaire</label>
+                                <input type="number" class="form-control" id="lot-price" min="0.01" step="0.01" required />
+                            </div>
+                            <div class="mb-3">
+                                <label for="lot-quantity" class="form-label">Quantite</label>
+                                <input type="number" class="form-control" id="lot-quantity" min="1" step="1" required />
+                            </div>
+                            <button type="submit" class="btn btn-primary w-100">Ajouter le lot</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-lg-6">
+                <div class="card shadow-sm h-100">
+                    <div class="card-body">
+                        <h2 class="h5 mb-3">Vendre</h2>
+                        <form id="sell-form">
+                            <div class="mb-3">
+                                <label for="sell-product" class="form-label">Produit disponible</label>
+                                <select class="form-select" id="sell-product" required>
+                                    <option value="">Choisir un produit</option>
+                                </select>
+                                <div class="form-text">Seuls les produits en stock peuvent etre vendus.</div>
+                            </div>
+                            <div class="mb-3">
+                                <label for="sell-quantity" class="form-label">Quantite</label>
+                                <input type="number" class="form-control" id="sell-quantity" min="1" step="1" required />
+                            </div>
+                            <div class="mb-3">
+                                <label for="sell-price" class="form-label">Prix de vente unitaire</label>
+                                <input type="number" class="form-control" id="sell-price" min="0.01" step="0.01" required />
+                            </div>
+                            <button type="submit" class="btn btn-success w-100">Enregistrer la vente</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="row g-4 mt-1">
+            <div class="col-lg-5">
+                <div class="card shadow-sm h-100">
+                    <div class="card-body">
+                        <h2 class="h5 mb-3">Produits disponibles a la vente</h2>
+                        <div id="available-products"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-lg-7">
+                <div class="card shadow-sm h-100">
+                    <div class="card-body">
+                        <h2 class="h5 mb-3">Liste des lots</h2>
+                        <div class="table-responsive">
+                            <table class="table table-striped align-middle mb-0">
+                                <thead>
+                                    <tr>
+                                        <th>ID lot</th>
+                                        <th>Produit</th>
+                                        <th>Prix d'achat</th>
+                                        <th>Quantite restante</th>
+                                        <th class="text-end">Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="lots-table-body">
+                                    <tr>
+                                        <td colspan="5" class="text-center text-muted">Aucun lot disponible.</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card shadow-sm mt-4">
+            <div class="card-body">
+                <h2 class="h5 mb-3">Resultat de la vente et marge</h2>
+                <div id="sale-result">
+                    <p class="text-muted mb-0">Aucune vente enregistree.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="editLotModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h2 class="modal-title fs-5">Modifier un lot</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <form id="edit-lot-form">
+                    <div class="modal-body">
+                        <input type="hidden" id="edit-lot-id" />
+                        <div class="mb-3">
+                            <label for="edit-lot-product" class="form-label">Produit</label>
+                            <input type="text" class="form-control" id="edit-lot-product" required />
+                        </div>
+                        <div class="mb-3">
+                            <label for="edit-lot-price" class="form-label">Prix d'achat unitaire</label>
+                            <input type="number" class="form-control" id="edit-lot-price" min="0.01" step="0.01" required />
+                        </div>
+                        <div class="mb-3">
+                            <label for="edit-lot-quantity" class="form-label">Quantite restante</label>
+                            <input type="number" class="form-control" id="edit-lot-quantity" min="0" step="1" required />
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Annuler</button>
+                        <button type="submit" class="btn btn-primary">Enregistrer les modifications</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <script
+        src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js">
+    </script>
+    <script>
+        let lotsCache = [];
+        let editLotModal;
+
+        function formatNumber(value) {
+            return Number(value).toFixed(2);
+        }
+
+        function showAlert(message, type = "success") {
+            const container = document.getElementById("alert-container");
+            container.innerHTML = `
+                <div class="alert alert-${type} alert-dismissible fade show" role="alert">
+                    ${message}
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                </div>
+            `;
+        }
+
+        function renderLots(lots) {
+            lotsCache = lots;
+            const tbody = document.getElementById("lots-table-body");
+
+            if (!lots.length) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="5" class="text-center text-muted">Aucun lot disponible.</td>
+                    </tr>
+                `;
+                return;
+            }
+
+            tbody.innerHTML = lots
+                .map(
+                    (lot) => `
+                        <tr>
+                            <td>${lot.id}</td>
+                            <td>${lot.product}</td>
+                            <td>${formatNumber(lot.purchase_price)}</td>
+                            <td>${lot.quantity}</td>
+                            <td class="text-end">
+                                <button type="button" class="btn btn-sm btn-outline-primary me-2" onclick="openEditModal(${lot.id})">Modifier</button>
+                                <button type="button" class="btn btn-sm btn-outline-danger" onclick="deleteLot(${lot.id})">Supprimer</button>
+                            </td>
+                        </tr>
+                    `
+                )
+                .join("");
+        }
+
+        function renderAvailableProducts(products) {
+            const container = document.getElementById("available-products");
+            const select = document.getElementById("sell-product");
+            const currentValue = select.value;
+
+            if (!products.length) {
+                container.innerHTML = `<p class="text-muted mb-0">Aucun produit disponible pour la vente.</p>`;
+                select.innerHTML = `<option value="">Choisir un produit</option>`;
+                select.disabled = true;
+                return;
+            }
+
+            container.innerHTML = `
+                <ul class="list-group">
+                    ${products
+                        .map(
+                            (item) => `
+                                <li class="list-group-item d-flex justify-content-between align-items-center">
+                                    <span>${item.product}</span>
+                                    <span class="badge text-bg-primary rounded-pill">${item.available_quantity}</span>
+                                </li>
+                            `
+                        )
+                        .join("")}
+                </ul>
+            `;
+
+            select.innerHTML = `
+                <option value="">Choisir un produit</option>
+                ${products
+                    .map(
+                        (item) => `
+                            <option value="${item.product}">${item.product} (${item.available_quantity} en stock)</option>
+                        `
+                    )
+                    .join("")}
+            `;
+            select.disabled = false;
+
+            if (products.some((item) => item.product === currentValue)) {
+                select.value = currentValue;
+            }
+        }
+
+        function renderSaleResult(result) {
+            const container = document.getElementById("sale-result");
+
+            if (!result) {
+                container.innerHTML = `<p class="text-muted mb-0">Aucune vente enregistree.</p>`;
+                return;
+            }
+
+            const details = result.details
+                .map(
+                    (item) => `
+                        <li>
+                            Lot ${item.lot_id}: ${item.consumed_quantity} unite(s) a ${formatNumber(item.unit_purchase_price)} = ${formatNumber(item.line_cost)}
+                        </li>
+                    `
+                )
+                .join("");
+
+            container.innerHTML = `
+                <div class="row g-3">
+                    <div class="col-md-4">
+                        <div class="border rounded p-3 bg-light">
+                            <div class="text-muted small">Cout total</div>
+                            <div class="fs-5 fw-semibold">${formatNumber(result.total_cost)}</div>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="border rounded p-3 bg-light">
+                            <div class="text-muted small">Revenu total</div>
+                            <div class="fs-5 fw-semibold">${formatNumber(result.total_revenue)}</div>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="border rounded p-3 bg-light">
+                            <div class="text-muted small">Marge</div>
+                            <div class="fs-5 fw-semibold">${formatNumber(result.margin)}</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mt-3">
+                    <h3 class="h6">Explication du calcul FIFO</h3>
+                    <p class="mb-2">
+                        Vente de <strong>${result.quantity_sold}</strong> unite(s) de
+                        <strong>${result.product}</strong> a
+                        <strong>${formatNumber(result.sale_price)}</strong>.
+                    </p>
+                    <p class="mb-2">
+                        Cout FIFO: <code>${result.calculation}</code>
+                    </p>
+                    <ul class="mb-0">${details}</ul>
+                </div>
+            `;
+        }
+
+        function refreshView(data) {
+            renderLots(data.lots || []);
+            renderAvailableProducts(data.available_products || []);
+            renderSaleResult(data.last_sale_result || data.sale_result || null);
+        }
+
+        function openEditModal(lotId) {
+            const lot = lotsCache.find((item) => item.id === lotId);
+            if (!lot) {
+                showAlert("Lot introuvable.", "danger");
+                return;
+            }
+
+            document.getElementById("edit-lot-id").value = lot.id;
+            document.getElementById("edit-lot-product").value = lot.product;
+            document.getElementById("edit-lot-price").value = lot.purchase_price;
+            document.getElementById("edit-lot-quantity").value = lot.quantity;
+            editLotModal.show();
+        }
+
+        async function deleteLot(lotId) {
+            const confirmed = window.confirm("Supprimer ce lot ?");
+            if (!confirmed) {
+                return;
+            }
+
+            const response = await fetch(`/api/lots/${lotId}`, {
+                method: "DELETE",
+            });
+            const data = await response.json();
+
+            if (!response.ok) {
+                showAlert(data.detail || "Erreur lors de la suppression du lot.", "danger");
+                return;
+            }
+
+            refreshView(data);
+            showAlert(data.message, "success");
+        }
+
+        async function loadData() {
+            const response = await fetch("/api/lots");
+            const data = await response.json();
+            refreshView(data);
+        }
+
+        document.getElementById("add-lot-form").addEventListener("submit", async (event) => {
+            event.preventDefault();
+
+            const payload = {
+                product: document.getElementById("lot-product").value.trim(),
+                purchase_price: Number(document.getElementById("lot-price").value),
+                quantity: Number(document.getElementById("lot-quantity").value),
+            };
+
+            const response = await fetch("/api/lots", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                },
+                body: JSON.stringify(payload),
+            });
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                showAlert(data.detail || "Erreur lors de l'ajout du lot.", "danger");
+                return;
+            }
+
+            document.getElementById("add-lot-form").reset();
+            refreshView(data);
+            showAlert(data.message, "success");
+        });
+
+        document.getElementById("edit-lot-form").addEventListener("submit", async (event) => {
+            event.preventDefault();
+
+            const lotId = document.getElementById("edit-lot-id").value;
+            const payload = {
+                product: document.getElementById("edit-lot-product").value.trim(),
+                purchase_price: Number(document.getElementById("edit-lot-price").value),
+                quantity: Number(document.getElementById("edit-lot-quantity").value),
+            };
+
+            const response = await fetch(`/api/lots/${lotId}`, {
+                method: "PUT",
+                headers: {
+                    "Content-Type": "application/json",
+                },
+                body: JSON.stringify(payload),
+            });
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                showAlert(data.detail || "Erreur lors de la modification du lot.", "danger");
+                return;
+            }
+
+            editLotModal.hide();
+            refreshView(data);
+            showAlert(data.message, "success");
+        });
+
+        document.getElementById("sell-form").addEventListener("submit", async (event) => {
+            event.preventDefault();
+
+            const payload = {
+                product: document.getElementById("sell-product").value,
+                quantity: Number(document.getElementById("sell-quantity").value),
+                sale_price: Number(document.getElementById("sell-price").value),
+            };
+
+            const response = await fetch("/api/sell", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                },
+                body: JSON.stringify(payload),
+            });
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                showAlert(data.detail || "Erreur lors de la vente.", "danger");
+                return;
+            }
+
+            document.getElementById("sell-form").reset();
+            refreshView(data);
+            showAlert(data.message, "success");
+        });
+
+        editLotModal = new bootstrap.Modal(document.getElementById("editLotModal"));
+        loadData();
+    </script>
+</body>
+</html>

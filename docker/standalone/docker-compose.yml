@@ -1,0 +1,10 @@
+services:
+  geststock:
+    build:
+      context: ../..
+      dockerfile: docker/Dockerfile
+    image: geststock:local
+    container_name: geststock
+    ports:
+      - "${APP_PORT:-8004}:8000"
+    restart: unless-stopped

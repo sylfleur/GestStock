@@ -1,0 +1,24 @@
+version: "3.9"
+
+services:
+  geststock:
+    image: ${APP_IMAGE}
+    networks:
+      - traefik-public
+    deploy:
+      replicas: 1
+      restart_policy:
+        condition: on-failure
+      labels:
+        - traefik.enable=true
+        - traefik.docker.network=${TRAEFIK_NETWORK:-traefik-public}
+        - traefik.http.services.geststock.loadbalancer.server.port=8000
+        - traefik.http.routers.geststock.rule=Host(`${APP_DOMAIN}`)
+        - traefik.http.routers.geststock.entrypoints=${TRAEFIK_ENTRYPOINT:-websecure}
+        - traefik.http.routers.geststock.tls=true
+        - traefik.http.routers.geststock.tls.certresolver=${TRAEFIK_CERTRESOLVER:-letsencrypt}
+
+networks:
+  traefik-public:
+    external: true
+    name: ${TRAEFIK_NETWORK:-traefik-public}
